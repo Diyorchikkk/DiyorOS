@@ -2,6 +2,33 @@
 
 C va Assembly'da yozilgan operatsion tizim. Arxitektura: x86, 32-bit protected mode.
 
+| | |
+|---|---|
+| **F.I.Sh** | Mamasoliyev Diyorbek Abdujalil o'g'li |
+| **Guruh** | SRM002-2 |
+| **Fan** | Operatsion tizimlar — 4-topshiriq (erkin mavzu) |
+| **Mavzu** | Operatsion tizim qurish: DiyorOS |
+| **O'qituvchi** | Bekimmetova Durdona |
+
+**Qisqacha:** DiyorOS kompyuter yoqilgandan keyin ishga tushadigan kichik operatsion tizim. U xotirani
+taqsimlaydi, bir nechta dasturni navbat bilan bajaradi, dasturlarni bir-biridan va yadrodan himoyalaydi,
+diskdagi fayllar bilan ishlaydi va oddiy grafik oynalarni ko'rsatadi. Buyruqlar va xabarlar o'zbek tilida.
+Kodning asosiy qismi C tilida (≈21 ming qator), yuklanish va uzilishlar Assembly'da; izohlar o'zbekcha.
+
+**Tez ishga tushirish:**
+
+```bash
+# macOS:  brew install i686-elf-gcc qemu
+# Linux (Ubuntu/Debian):  sudo apt install build-essential gcc-multilib qemu-system-x86
+make          # yig'ish -> build/diyoros.bin
+make run      # QEMU oynasida ochiladi
+make test     # avtomatik testlar (ekransiz): SELFTEST: OK
+```
+
+Batafsil — [1-bo'lim](#1-ishga-tushirish). Kompilyatorsiz sinab ko'rish uchun tayyor `diyoros.iso`
+[Releases](https://github.com/Diyorchikkk/DiyorOS/releases) bo'limida: `qemu-system-i386 -cdrom diyoros.iso -m 128`
+yoki VirtualBox (Other/Unknown, 32-bit).
+
 ![DiyorOS grafik rejimi](docs/gui.png)
 
 Nimalari bor:
@@ -29,7 +56,9 @@ Nimalari bor:
 
 ---
 
-## 1. Mac'da ishga tushirish (M1/M2/M3)
+## 1. Ishga tushirish
+
+### Mac (M1/M2/M3)
 
 Terminal'ni ochib, bir marta o'rnatasiz:
 
@@ -64,6 +93,20 @@ Shundan keyin `/disk` dagi fayllar o'chirib-yoqqandan keyin ham saqlanadi.
 | `make newdisk` | yangi bo'sh `disk.img` |
 | `make clean` | `build/` ni tozalash (`disk.img` saqlanadi) |
 
+### Linux (Ubuntu / Debian)
+
+```bash
+sudo apt install build-essential gcc-multilib qemu-system-x86   # yig'ish va ishga tushirish
+sudo apt install grub-pc-bin grub-efi-amd64-bin xorriso mtools   # faqat make iso uchun
+make && make run
+```
+
+Linux'da alohida cross-compiler shart emas: Makefile oddiy `gcc -m32` bilan yig'adi.
+
+### Windows
+
+WSL (Ubuntu) ichida Linux bo'yicha yig'ing yoki tayyor `diyoros.iso` ni VirtualBox'da oching.
+
 **Nega cross-compiler kerak?** Mac'ning kompilyatori macOS uchun (ARM, Mach-O format) kod
 chiqaradi. Bizga esa hech qanday OS'ga bog'lanmagan x86 ELF kod kerak. `i686-elf-gcc` aynan
 shuni qiladi.
@@ -76,7 +119,7 @@ qaytarish: **Ctrl + Option + G**.
 
 ---
 
-## 2. Ustozga ko'rsatish uchun demo ketma-ketligi
+## 2. Namoyish ketma-ketligi
 
 | Buyruq | Nimani ko'rsatadi |
 |---|---|
@@ -247,7 +290,7 @@ protsessor boshqa vazifalarga beriladi.
   chunki buzilgan kernel bilan davom etish ma'lumotlarni yo'qotishi mumkin.
 
 Har bir bosqichga oid savollar: `docs/v0.2-xotira.md` ... `docs/v0.11-tadqiqot.md`.
-Ustozga ko'rsatish uchun qisqa reja va eng ehtimoliy savollar: [docs/ustozga-korsatish.md](docs/ustozga-korsatish.md).
+Namoyish rejasi va himoyada beriladigan savollar: [docs/ustozga-korsatish.md](docs/ustozga-korsatish.md).
 
 ---
 
@@ -259,7 +302,7 @@ Buyruqlar o'zbekcha nomlangan. Xalqaro (Unix) nomlari ham ishlaydi — odat bo'y
 
 | Bo'lim | Buyruq | Unix | Vazifasi |
 |---|---|---|---|
-| Umumiy | `yordam` | `help` | Buyruqlar ro'yxati. yordam <buyruq> - batafsil |
+| Umumiy | `yordam` | `help` | Bo'limlar ro'yxati. yordam <bo'lim> yoki yordam <buyruq> |
 |  | `tozala` | `clear` | Ekranni tozalash |
 |  | `ayt` | `echo` | Matn chiqarish |
 |  | `haqida` | `about` | OS haqida ma'lumot |
@@ -339,8 +382,8 @@ Buyruqlar o'zbekcha nomlangan. Xalqaro (Unix) nomlari ham ishlaydi — odat bo'y
 `make iso` buyrug'i GRUB orqali yuklanadigan `build/diyoros.iso` faylini yaratadi (`grub-mkrescue`
 va `xorriso` kerak; Linux'da o'rnatish osonroq).
 
-v0.9 dan boshlab ISO **BIOS va UEFI** da yuklanadi (Linux'da yig'ilgan tayyor `diyoros.iso` —
-loyiha ildizida). Batafsil, qadamma-qadam: [docs/v0.9-haqiqiy-kompyuter.md](docs/v0.9-haqiqiy-kompyuter.md).
+v0.9 dan boshlab ISO **BIOS va UEFI** da yuklanadi. Tayyor `diyoros.iso` —
+[Releases](https://github.com/Diyorchikkk/DiyorOS/releases) bo'limida. Batafsil, qadamma-qadam: [docs/v0.9-haqiqiy-kompyuter.md](docs/v0.9-haqiqiy-kompyuter.md).
 
 - **UTM**: Emulate → Other → ISO sifatida `diyoros.iso`, x86_64, 512 MB RAM, 1 GB disk; USB'ni
   o'chiring (yoki "Force PS/2 controller"). Birinchi yuklanishda `formatla`.

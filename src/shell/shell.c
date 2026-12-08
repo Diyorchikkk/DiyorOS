@@ -577,9 +577,45 @@ static void cmd_shutdown(const char *args)
 /* Buyruqlar jadvali */
 typedef enum { CAT_GENERAL, CAT_FILES, CAT_DISK, CAT_MEMORY, CAT_TASKS, CAT_SYSTEM, CAT_COUNT } category_t;
 
-static const char *category_names[CAT_COUNT] = {
-    "Umumiy", "Fayllar (v0.4)", "Disk (v0.6)", "Xotira (v0.2)", "Vazifalar (v0.3)", "Tizim va sinov"
+/* "yordam" bo'limlari: kalit so'z (yordam <bo'lim>), sarlavha va qisqa izoh */
+static const struct {
+    const char *key;
+    const char *title;
+    const char *about;
+} sections[CAT_COUNT] = {
+    { "umumiy",    "Umumiy",            "Ekran, sana va vaqt, kalkulyator" },
+    { "fayllar",   "Fayllar",           "Papka va fayllar: ko'rish, yaratish, o'chirish" },
+    { "disk",      "Disk",              "Disk va undagi FAT32 fayl tizimi" },
+    { "xotira",    "Xotira",            "Xotira holati va sinovlari" },
+    { "vazifalar", "Vazifalar",         "Ishlayotgan dasturlar, rejalashtirish, qulflar" },
+    { "tizim",     "Tizim",             "Grafik rejim, qurilmalar, qayta yuklash" },
 };
+
+/* /bin dagi dasturlarning qisqa izohi (yordam dasturlar) */
+static const struct {
+    const char *name;
+    const char *about;
+} programs[] = {
+    { "hello",    "Eng oddiy dastur: salom chiqaradi" },
+    { "guess",    "Son topish o'yini" },
+    { "primes",   "Tub sonlarni sanaydi: primes 100000" },
+    { "pi",       "Pi sonini hisoblaydi (suzuvchi nuqta)" },
+    { "hack",     "Himoya sinovi: dastur taqiqlangan amallarni qiladi" },
+    { "isolate",  "Har dastur xotirasi alohida ekanini ko'rsatadi" },
+    { "kundalik", "Yozilgan qatorni diskdagi faylga qo'shadi" },
+    { "ota",      "Dastur boshqa dasturlarni ishga tushiradi" },
+    { "nusxa",    "fork va copy-on-write namoyishi" },
+    { "qobiq",    "Oddiy dastur sifatida ishlaydigan kichik shell" },
+    { "sanoq",    "Sonlarni ketma-ket chiqaradi: sanoq 10" },
+    { "grep",     "Kerakli matn bor qatorlarni tanlaydi: ... | grep 7" },
+    { "head",     "Birinchi N qatorni oladi: ... | head 5" },
+    { "wc",       "Qator, so'z va baytlarni sanaydi" },
+    { "mandel",   "Mandelbrot rasmi (grafik rejimda)" },
+    { "ilon",     "Ilon o'yini (grafik rejimda)" },
+    { "sinov",    "Syscall larning avtomatik testlari" },
+    { "olchov",   "Asosiy amallar tezligini o'lchaydi" },
+};
+#define PROGRAM_COUNT (sizeof(programs) / sizeof(programs[0]))
 
 /*
  * v0.11: buyruq nomlari o'zbekcha (DiyorOS — o'zbek tilidagi OS). unix_name — xalqaro
@@ -595,7 +631,7 @@ typedef struct {
 } command_t;
 
 static const command_t commands[] = {
-    { "yordam",     CAT_GENERAL, "Buyruqlar ro'yxati. yordam <buyruq> - batafsil",                      "help",      cmd_help },
+    { "yordam",     CAT_GENERAL, "Bo'limlar ro'yxati. yordam <bo'lim> yoki yordam <buyruq>",           "help",      cmd_help },
     { "tozala",     CAT_GENERAL, "Ekranni tozalash",                                                    "clear",     cmd_clear },
     { "ayt",        CAT_GENERAL, "Matn chiqarish: ayt salom | ayt matn > fayl",                         "echo",      cmd_echo },
     { "haqida",     CAT_GENERAL, "OS haqida ma'lumot",                                                  "about",     cmd_about },
@@ -635,10 +671,10 @@ static const command_t commands[] = {
     { "tarjima",    CAT_MEMORY,  "Virtual -> fizik: tarjima 0xD0000000",                                "translate", cmd_translate },
 
     { "jarayonlar", CAT_TASKS,   "Vazifalar ro'yxati va CPU ulushi",                                    "ps",        cmd_ps },
-    { "deskriptor", CAT_TASKS,   "Deskriptor jadvallari: jarayon fd -> ochiq fayl (v0.10)",             "fds",       cmd_fds },
+    { "deskriptor", CAT_TASKS,   "Deskriptor jadvallari: jarayon fd -> ochiq fayl",             "fds",       cmd_fds },
     { "yurgiz",     CAT_TASKS,   "Fon vazifasi: yurgiz spinner | primes | busy",                        "spawn",     cmd_spawn },
     { "toxtat",     CAT_TASKS,   "Vazifani to'xtatish: toxtat 3",                                       "kill",      cmd_kill },
-    { "reja",       CAT_TASKS,   "Rejalashtirish: rr|prio|mlfq|lotereya, taqqos, ulush (v0.11)",        "sched",     cmd_sched },
+    { "reja",       CAT_TASKS,   "Rejalashtirish: rr|prio|mlfq|lotereya, taqqos, ulush",        "sched",     cmd_sched },
     { "ustuvor",    CAT_TASKS,   "Vazifa ustuvorligi: ustuvor PID N (1..10)",                           "nice",      cmd_nice },
     { "tekshir",    CAT_TASKS,   "Kernelni o'z-o'zini tekshirish (tekshir -v - batafsil)",              "test",      cmd_test },
     { "sinx",       CAT_TASKS,   "Sinxronizatsiya: sinx poyga|ishlab|deadlock|faylasuflar",             "sinx",      cmd_sinx },
@@ -657,16 +693,70 @@ static const command_t commands[] = {
 
 static const command_t *find_command(const char *name);
 
+static const char *program_about(const char *name)
+{
+    for (unsigned i = 0; i < PROGRAM_COUNT; i++)
+        if (strcmp(programs[i].name, name) == 0)
+            return programs[i].about;
+    return "/bin dagi dastur";
+}
+
+static void help_line(const char *name, const char *about)
+{
+    vga_set_color(VGA_YELLOW, VGA_BLACK);
+    kprintf("  %s", name);
+    normal();
+    for (int n = strlen(name); n < 12; n++)
+        kprintf(" ");
+    kprintf("%s\n", about);
+}
+
+/* yordam dasturlar: /bin dagi har bir dastur va izohi */
+static void help_programs(void)
+{
+    vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
+    kprintf("Dasturlar (/bin) - har biri alohida jarayon bo'lib ishlaydi:\n");
+    normal();
+    vfs_node_t *bin, *c;
+    vfs_lock();
+    if (vfs_lookup("/bin", &bin) == VFS_OK)
+        for (uint32_t i = 0; (c = vfs_readdir(bin, i)); i++)
+            help_line(c->name, program_about(c->name));
+    vfs_unlock();
+    kprintf("Ishga tushirish: nomini yozing (masalan: hello). To'xtatish: Ctrl+C\n");
+}
+
 static void cmd_help(const char *args)
 {
     args = skip_spaces(args);
-    if (*args) {                                /* help <buyruq> */
+
+    /* 1. Bo'lim: yordam fayllar */
+    if (*args) {
+        if (strcmp(args, "dasturlar") == 0) {
+            help_programs();
+            return;
+        }
+        for (int cat = 0; cat < CAT_COUNT; cat++) {
+            if (strcmp(args, sections[cat].key) != 0)
+                continue;
+            vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
+            kprintf("%s - %s:\n", sections[cat].title, sections[cat].about);
+            normal();
+            for (unsigned i = 0; i < COMMAND_COUNT; i++)
+                if (commands[i].category == (category_t)cat)
+                    help_line(commands[i].name, commands[i].description);
+            return;
+        }
+
+        /* 2. Bitta buyruq yoki dastur: yordam royxat */
         char bin[VFS_PATH_MAX];
         vfs_node_t *prog;
         ksnprintf(bin, sizeof(bin), "/bin/%s", args);
         if (vfs_lookup(bin, &prog) == VFS_OK) {
-            kprintf("%s - %s dagi dastur (ring 3 da, o'z xotirasida ishlaydi), %u bayt\n",
-                    args, bin, prog->size);
+            vga_set_color(VGA_YELLOW, VGA_BLACK);
+            kprintf("%s", args);
+            normal();
+            kprintf(" - %s (/bin dagi dastur)\n", program_about(args));
             return;
         }
         const command_t *c = find_command(args);
@@ -680,51 +770,26 @@ static void cmd_help(const char *args)
             kprintf("\n");
             return;
         }
-        kprintf("yordam: '%s' degan buyruq yo'q\n", args);
+        kprintf("yordam: '%s' degan bo'lim yoki buyruq yo'q. Ro'yxat: yordam\n", args);
         return;
     }
 
-    for (int cat = 0; cat < CAT_COUNT; cat++) {
-        vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
-        kprintf("%s:\n ", category_names[cat]);
-        vga_set_color(VGA_YELLOW, VGA_BLACK);
-        int col = 1;
-        for (unsigned i = 0; i < COMMAND_COUNT; i++) {
-            if (commands[i].category != (category_t)cat)
-                continue;
-            int w = strlen(commands[i].name) + 1;
-            if (col + w > VGA_WIDTH - 1) {
-                kprintf("\n ");
-                col = 1;
-            }
-            kprintf(" %s", commands[i].name);
-            col += w;
-        }
-        kprintf("\n");
-    }
-    normal();
+    /* 3. Umumiy ko'rinish: faqat bo'limlar */
     vga_set_color(VGA_LIGHT_CYAN, VGA_BLACK);
-    kprintf("Dasturlar (/bin, v0.5):\n ");
-    vga_set_color(VGA_YELLOW, VGA_BLACK);
-    vfs_node_t *bin, *c;
-    vfs_lock();
-    if (vfs_lookup("/bin", &bin) == VFS_OK) {
-        int col = 1;
-        for (uint32_t i = 0; (c = vfs_readdir(bin, i)); i++) {
-            int w = (int)strlen(c->name) + 1;
-            if (col + w > 78) {              /* 80 ustunga sig'masa — yangi qator */
-                kprintf("\n ");
-                col = 1;
-            }
-            kprintf(" %s", c->name);
-            col += w;
-        }
+    kprintf("Buyruqlar bo'limlarga ajratilgan. Bo'limni ochish: yordam <bo'lim>\n\n");
+    for (int cat = 0; cat < CAT_COUNT; cat++) {
+        int n = 0;
+        for (unsigned i = 0; i < COMMAND_COUNT; i++)
+            n += commands[i].category == (category_t)cat;
+        char about[64];
+        ksnprintf(about, sizeof(about), "%s (%d ta)", sections[cat].about, n);
+        help_line(sections[cat].key, about);
     }
-    vfs_unlock();
+    help_line("dasturlar", "Alohida jarayon bo'lib ishlaydigan dasturlar (/bin)");
     normal();
-    kprintf("\nBatafsil: yordam <buyruq>.  Dasturni fonda ishlatish: nom &   To'xtatish: Ctrl+C\n");
-    kprintf("Kanal: royxat | grep o | wc   Faylga: sanoq 9 > f.txt (>> qo'shadi)   wc < f.txt\n");
-    kprintf("Tab - to'ldirish, strelkalar - tarix va qator tahriri, g'ildirak - varaqlash.\n");
+    kprintf("\nMisol: yordam fayllar  -  bo'limdagi buyruqlar va ular nima qilishi\n");
+    kprintf("       yordam royxat   -  bitta buyruq haqida\n");
+    kprintf("Ko'p ishlatiladi: royxat, korsat, jarayonlar, xotira, grafik. Tab - to'ldirish.\n");
 }
 
 /* --------------------------- Tab bilan to'ldirish --------------------------- */
